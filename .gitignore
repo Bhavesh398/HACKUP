@@ -1,0 +1,34 @@
+# Exclude Dashboard
+Dashboard/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+.env
+.venv
+venv/
+*.log
+
+# ML artifacts / data (optional - remove if you want these tracked)
+phishing-ml/artifacts/
+phishing-ml/data/
+phishing-ml/logs/
+phishing-ml/Dubai/
+phishing-ml/{data/
+
+# Node
+node_modules/
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/

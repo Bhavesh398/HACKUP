@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      width: 300px;
+      background: #0f1117;
+      color: white;
+      font-family: 'DM Sans', sans-serif;
+      overflow: hidden;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #161922 0%, #1c2130 100%);
+      padding: 20px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo {
+      width: 36px;
+      height: 36px;
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    .header-text h1 {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+    }
+
+    .header-text p {
+      font-size: 11px;
+      color: rgba(255,255,255,0.4);
+      margin-top: 1px;
+    }
+
+    .status-section {
+      padding: 16px 20px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .status-label {
+      font-size: 12px;
+      color: rgba(255,255,255,0.5);
+    }
+
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+
+    .status-dot.active { background: #10b981; box-shadow: 0 0 6px #10b981; }
+    .status-dot.inactive { background: #ef4444; }
+
+    .stats-grid {
+      padding: 16px 20px;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .stat-card {
+      background: rgba(255,255,255,0.04);
+      border-radius: 10px;
+      padding: 12px 8px;
+      text-align: center;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .stat-num {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -1px;
+      display: block;
+    }
+
+    .stat-num.red { color: #ef4444; }
+    .stat-num.yellow { color: #f59e0b; }
+    .stat-num.green { color: #10b981; }
+
+    .stat-label {
+      font-size: 10px;
+      color: rgba(255,255,255,0.4);
+      margin-top: 2px;
+      display: block;
+    }
+
+    .actions {
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      border: none;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      color: white;
+    }
+
+    .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+
+    .btn-secondary {
+      background: rgba(255,255,255,0.06);
+      color: rgba(255,255,255,0.7);
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .btn-secondary:hover { background: rgba(255,255,255,0.1); }
+
+    .btn-danger {
+      background: rgba(239,68,68,0.1);
+      color: #ef4444;
+      border: 1px solid rgba(239,68,68,0.2);
+    }
+
+    .btn-danger:hover { background: rgba(239,68,68,0.2); }
+
+    #auth-section { padding: 20px; }
+
+    .auth-prompt {
+      text-align: center;
+      padding: 10px 0;
+    }
+
+    .auth-prompt p {
+      font-size: 13px;
+      color: rgba(255,255,255,0.5);
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+
+    .footer {
+      padding: 12px 20px;
+      text-align: center;
+      font-size: 10px;
+      color: rgba(255,255,255,0.2);
+      border-top: 1px solid rgba(255,255,255,0.05);
+    }
+
+    #logged-in { display: none; }
+    #logged-out { display: block; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="logo">🛡️</div>
+    <div class="header-text">
+      <h1>PhishGuard</h1>
+      <p>Gmail Phishing Detector</p>
+    </div>
+  </div>
+
+  <!-- Logged Out State -->
+  <div id="logged-out">
+    <div id="auth-section">
+      <div class="auth-prompt">
+        <p>Sign in with Google to start scanning your Gmail inbox for phishing threats.</p>
+        <button class="btn btn-primary" id="sign-in-btn">🔐 Sign in with Google</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Logged In State -->
+  <div id="logged-in">
+    <div class="status-section">
+      <div class="status-row">
+        <span class="status-label">Protection Status</span>
+        <div class="status-badge">
+          <div class="status-dot active"></div>
+          <span style="color: #10b981">Active</span>
+        </div>
+      </div>
+      <div class="status-row" style="margin-bottom: 0">
+        <span class="status-label">Signed in as</span>
+        <span class="status-badge" id="user-email" style="color: rgba(255,255,255,0.7); font-size:11px">Loading...</span>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <span class="stat-num red" id="stat-phishing">0</span>
+        <span class="stat-label">Phishing</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-num yellow" id="stat-suspicious">0</span>
+        <span class="stat-label">Suspicious</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-num green" id="stat-safe">0</span>
+        <span class="stat-label">Safe</span>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-secondary" id="rescan-btn">🔄 Rescan Inbox</button>
+      <button class="btn btn-danger" id="sign-out-btn">Sign Out</button>
+    </div>
+  </div>
+
+  <div class="footer">PhishGuard v1.0 — Powered by ML</div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
