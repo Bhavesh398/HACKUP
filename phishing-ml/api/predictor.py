@@ -3,6 +3,7 @@ api/predictor.py
 Loads trained model and runs inference for the PhishGuard API.
 """
 
+import asyncio
 import pathlib
 import yaml
 import logging
@@ -17,6 +18,7 @@ from model.dataset import get_tokenizer
 from features.structural import extract_structural_features
 from features.text_preprocessor import format_for_bert
 from explainability.reasons import build_final_result
+from api.external_scanner import get_external_scanner
 
 ROOT = pathlib.Path(__file__).parent.parent
 CONFIG = yaml.safe_load(open(ROOT / "config.yaml"))
@@ -33,7 +35,7 @@ class PhishingPredictor:
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
         self.model: Optional[PhishingClassifier] = None
         self.tokenizer = None
-        self.max_length = CONFIG["model"]["max_length"]
+        self.max_length = CONFIG.get("inference", {}).get("max_length", CONFIG["model"]["max_length"])
         self._loaded = False
 
     def load(self):
@@ -69,7 +71,7 @@ class PhishingPredictor:
         encoding = self.tokenizer(
             text,
             max_length=self.max_length,
-            padding="max_length",
+            padding=False,
             truncation=True,
             return_tensors="pt",
         )
@@ -78,7 +80,7 @@ class PhishingPredictor:
             "attention_mask": encoding["attention_mask"].to(self.device),
         }
 
-    def predict(self, email: Dict[str, Any]) -> Dict[str, Any]:
+    def predict(self, email: Dict[str, Any], deep_scan: bool = False) -> Dict[str, Any]:
         """
         Run full phishing analysis on an email.
 
@@ -112,7 +114,7 @@ class PhishingPredictor:
             )
             tokens = self._tokenize(text)
 
-            with torch.no_grad():
+            with torch.inference_mode():
                 _, phishing_prob = self.model.predict(
                     tokens["input_ids"],
                     tokens["attention_mask"],
@@ -127,11 +129,109 @@ class PhishingPredictor:
         # ── Step 3: Combine and build result ─────────────────────────────
         result = build_final_result(bert_prob, structural_result, email)
 
+        # ── Step 3b: Optional deep scan (opened email only) ─────────────
+        url_scan = {"total": 0, "scanned": 0, "flagged": 0, "score": 0, "label": "safe", "details": []}
+        doc_scan = {"totalDocs": 0, "score": 0, "label": "safe", "reasons": []}
+        qr_scan = {"score": 0, "label": "safe", "reasons": []}
+        ai_assessment = {"score": 0, "label": "safe", "reasons": []}
+
+        if deep_scan:
+            scanner = get_external_scanner()
+            urls = email.get("urls", []) or []
+            attachments = email.get("attachments", []) or []
+
+            url_findings = scanner.scan_urls(urls)
+            url_scan = scanner.summarize_url_findings(url_findings)
+            doc_scan = scanner.scan_documents(attachments, urls)
+            qr_scan = scanner.scan_qr(email.get("body", ""), attachments, urls)
+            ai_assessment = scanner.assess_email_with_openrouter(
+                subject=email.get("subject", ""),
+                sender=email.get("from", ""),
+                body=email.get("body", ""),
+                urls=urls,
+                attachments=attachments,
+                url_findings=url_findings,
+            )
+
+            url_score = int(url_scan.get("score", 0) or 0)
+            doc_score = int(doc_scan.get("score", 0) or 0)
+            qr_score = int(qr_scan.get("score", 0) or 0)
+            ai_score = int(ai_assessment.get("score", 0) or 0)
+
+            # Opened-email final score blend:
+            # - Base phishing model score remains primary.
+            # - URL + Document risks are explicitly added in the final blend.
+            # - QR + AI context remain secondary refinements.
+            base_score = int(result.get("score", 0) or 0)
+            blended_score = round(
+                (base_score * 0.55)
+                + (url_score * 0.20)
+                + (doc_score * 0.15)
+                + (qr_score * 0.05)
+                + (ai_score * 0.05)
+            )
+            result["score"] = max(0, min(100, blended_score))
+            result["label"] = "phishing" if result["score"] >= 70 else "suspicious" if result["score"] >= 60 else "safe"
+
+            if url_scan.get("flagged", 0) > 0:
+                result.setdefault("reasons", []).insert(0, f"{url_scan['flagged']} link(s) flagged by VirusTotal")
+            if doc_scan.get("score", 0) >= 40:
+                result.setdefault("reasons", []).append("Document indicators suggest possible malicious attachment lure")
+            if qr_scan.get("score", 0) >= 40:
+                result.setdefault("reasons", []).append("QR-style lure patterns detected")
+            if ai_assessment.get("reasons"):
+                result.setdefault("reasons", []).extend(ai_assessment.get("reasons", [])[:2])
+
+            result["reasons"] = result.get("reasons", [])[:6]
+
+            result["scoreBreakdown"] = {
+                "baseScore": base_score,
+                "urlScore": url_score,
+                "docScore": doc_score,
+                "qrScore": qr_score,
+                "aiScore": ai_score,
+                "finalScore": int(result["score"]),
+                "formula": {
+                    "baseWeight": 0.55,
+                    "urlWeight": 0.20,
+                    "docWeight": 0.15,
+                    "qrWeight": 0.05,
+                    "aiWeight": 0.05,
+                },
+            }
+        else:
+            result["scoreBreakdown"] = {
+                "baseScore": int(result.get("score", 0) or 0),
+                "urlScore": 0,
+                "docScore": 0,
+                "qrScore": 0,
+                "aiScore": 0,
+                "finalScore": int(result.get("score", 0) or 0),
+                "formula": {
+                    "baseWeight": 1.0,
+                    "urlWeight": 0.0,
+                    "docWeight": 0.0,
+                    "qrWeight": 0.0,
+                    "aiWeight": 0.0,
+                },
+            }
+
+        result["urlScan"] = url_scan
+        result["docScan"] = doc_scan
+        result["qrScan"] = qr_scan
+        result["aiAssessment"] = ai_assessment
+        result["scoreBreakdown"] = result.get("scoreBreakdown", {})
+        result["deepScanEnabled"] = bool(deep_scan)
+
         inference_ms = round((time.time() - t0) * 1000, 1)
         result["inferenceMs"] = inference_ms
 
-        if inference_ms > CONFIG["inference"]["max_inference_time_ms"]:
-            logger.warning(f"Slow inference: {inference_ms}ms (target: <200ms)")
+        base_target_ms = int(CONFIG["inference"].get("max_inference_time_ms", 200))
+        deep_target_ms = int(CONFIG["inference"].get("max_deep_scan_time_ms", 60000))
+        target_ms = deep_target_ms if deep_scan else base_target_ms
+        if inference_ms > target_ms:
+            mode = "deep-scan" if deep_scan else "base"
+            logger.warning(f"Slow inference ({mode}): {inference_ms}ms (target: <{target_ms}ms)")
 
         # ── Step 4: Log prediction ────────────────────────────────────────
         self._log_prediction(email, result)

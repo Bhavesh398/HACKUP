@@ -23,8 +23,8 @@ training:
   random_seed: 42
 
 thresholds:
-  phishing: 70
-  suspicious: 60
+  phishing: 80
+  suspicious: 70
   safe: 0
 
 paths:
@@ -37,6 +37,7 @@ paths:
 
 inference:
   max_inference_time_ms: 200
+  max_length: 256
   use_float16: false
 
 api:

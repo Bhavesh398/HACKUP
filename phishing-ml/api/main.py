@@ -4,6 +4,7 @@ FastAPI app for PhishGuard ML backend.
 Receives email data from Chrome extension, returns phishing analysis.
 """
 
+import asyncio
 import pathlib
 import yaml
 import logging
@@ -36,6 +37,8 @@ class EmailRequest(BaseModel):
     replyTo:  Optional[str] = Field(default="", max_length=500)
     body:     Optional[str] = Field(default="", max_length=50000)
     urls:     Optional[List[str]] = Field(default_factory=list, max_items=50)
+    attachments: Optional[List[Dict[str, Any]]] = Field(default_factory=list, max_items=50)
+    deepScan: Optional[bool] = Field(default=False)
 
     class Config:
         populate_by_name = True
@@ -69,6 +72,12 @@ class AnalysisResponse(BaseModel):
     bertScore: int
     structuralScore: int
     inferenceMs: float
+    deepScanEnabled: bool = False
+    urlScan: Dict[str, Any] = Field(default_factory=dict)
+    docScan: Dict[str, Any] = Field(default_factory=dict)
+    qrScan: Dict[str, Any] = Field(default_factory=dict)
+    aiAssessment: Dict[str, Any] = Field(default_factory=dict)
+    scoreBreakdown: Dict[str, Any] = Field(default_factory=dict)
 
 
 class HealthResponse(BaseModel):
@@ -166,9 +175,10 @@ async def analyze_email(request: EmailRequest):
             "replyTo": request.replyTo or "",
             "body": request.body or "",
             "urls": request.urls or [],
+            "attachments": request.attachments or [],
         }
 
-        result = predictor.predict(email_dict)
+        result = await asyncio.to_thread(predictor.predict, email_dict, bool(request.deepScan))
 
         # Ensure response matches schema
         return AnalysisResponse(
@@ -182,6 +192,12 @@ async def analyze_email(request: EmailRequest):
             bertScore=result.get("bertScore", 0),
             structuralScore=result.get("structuralScore", 0),
             inferenceMs=result.get("inferenceMs", 0.0),
+            deepScanEnabled=result.get("deepScanEnabled", False),
+            urlScan=result.get("urlScan", {}),
+            docScan=result.get("docScan", {}),
+            qrScan=result.get("qrScan", {}),
+            aiAssessment=result.get("aiAssessment", {}),
+            scoreBreakdown=result.get("scoreBreakdown", {}),
         )
 
     except Exception as e:

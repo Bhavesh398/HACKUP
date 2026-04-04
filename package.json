@@ -1,0 +1,15 @@
+{
+  "name": "dubai-workspace",
+  "private": true,
+  "workspaces": [
+    "Dashboard/phishguard"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace phishguard",
+    "dev": "npm run dev --workspace phishguard",
+    "start": "npm run start --workspace phishguard"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

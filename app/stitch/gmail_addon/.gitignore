@@ -1,0 +1,17 @@
+# Google Apps Script / clasp local config
+.clasp.json
+.claspignore
+.env
+.env.local
+.env.sandbox.local
+.env.*.local
+
+# Local tooling and logs
+*.log
+**/*.log
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db

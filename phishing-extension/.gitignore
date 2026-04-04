@@ -1,0 +1,21 @@
+# Packaged extension artifacts
+*.crx
+*.pem
+
+# Local installs and logs
+node_modules/
+**/node_modules/
+*.log
+**/*.log
+
+# Environment files and editor state
+.env
+.env.local
+.env.sandbox.local
+.env.*.local
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db

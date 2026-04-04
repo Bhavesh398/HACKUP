@@ -67,6 +67,39 @@ tr.pg-loading {
   border-top-color: #10b981;
 }
 
+.pg-score-chip {
+  position: absolute;
+  top: 3px;
+  right: 8px;
+  z-index: 5;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 1px 7px;
+  letter-spacing: 0.2px;
+  border: 1px solid transparent;
+  pointer-events: none;
+}
+
+.pg-score-chip-phishing {
+  color: #d1d5db;
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.pg-score-chip-suspicious {
+  color: #d1d5db;
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.pg-score-chip-safe {
+  color: #d1d5db;
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
 /* ─── Warning Banner ──────────────────────────────────────────────────────── */
 
 .pg-banner {
@@ -407,11 +440,33 @@ tr.pg-loading {
   border: 1px solid rgba(255,255,255,0.05);
 }
 
+.pg-url-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .pg-url-text {
   font-family: 'JetBrains Mono', monospace;
   font-size: 10px;
   color: rgba(255,255,255,0.5);
   word-break: break-all;
+}
+
+.pg-url-badge {
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 2px 8px;
+  flex-shrink: 0;
+}
+
+.pg-url-meta {
+  margin-top: 4px;
+  font-size: 10px;
+  color: rgba(255,255,255,0.45);
+  letter-spacing: 0.3px;
 }
 
 /* Flags */

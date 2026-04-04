@@ -32,6 +32,8 @@ def decode_base64_parts(text: str) -> str:
 def strip_html(text: str) -> str:
     """Remove HTML tags and extract clean text."""
     try:
+        if "<" not in text and ">" not in text:
+            return text
         soup = BeautifulSoup(text, "html.parser")
         for tag in soup(["script", "style", "meta", "link", "head"]):
             tag.decompose()

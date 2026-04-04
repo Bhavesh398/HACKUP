@@ -1,34 +1,71 @@
-# Exclude Dashboard
-Dashboard/
+# Node / Next.js
+node_modules/
+**/node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Next.js and frontend build output
+.next/
+**/.next/
+out/
+**/out/
+coverage/
+**/coverage/
+*.tsbuildinfo
 
 # Python
 __pycache__/
+**/__pycache__/
 *.py[cod]
 *.pyo
 *.pyd
 *.egg-info/
-dist/
-build/
-.env
-.venv
+.venv/
+**/.venv/
 venv/
-*.log
+**/venv/
 
-# ML artifacts / data (optional - remove if you want these tracked)
+# Python build output and local artifacts
+build/
+**/build/
+dist/
+**/dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+phishing-ml/Dubai/
+*.log
+**/*.log
+
+# Environment files and secrets
+.env
+.env.local
+.env.sandbox.local
+.env.*.local
+**/.env
+**/.env.local
+**/.env.sandbox.local
+**/.env.*.local
+
+# ML artifacts / data (generated locally)
 phishing-ml/artifacts/
 phishing-ml/data/
 phishing-ml/logs/
-phishing-ml/Dubai/
-phishing-ml/{data/
+phishing-ml/tmp/
 
-# Node
-node_modules/
-npm-debug.log*
+# Web app generated output
+Dashboard/phishguard/.next/
+Dashboard/phishguard/.turbo/
+Dashboard/phishguard/build_error.txt
+Dashboard/phishguard/tailwind_error.txt
+Dashboard/phishguard/.devserver.log
+Dashboard/phishguard/extension-build/
 
-# OS
-.DS_Store
-Thumbs.db
-
-# IDE
+# Local tooling and OS files
 .vscode/
 .idea/
+.DS_Store
+Thumbs.db

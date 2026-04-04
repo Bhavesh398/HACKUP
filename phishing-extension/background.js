@@ -1,6 +1,6 @@
 // background.js — Service Worker for PhishGuard
 
-const MOCK_API_URL = "http://127.0.0.1:8000/analyze"; // Replace with your real API
+const MOCK_API_URL = "http://localhost:8000/analyze"; // Replace with your real API
 
 // ─── Auth ────────────────────────────────────────────────────────────────────
 
@@ -114,24 +114,44 @@ async function fetchEmailDetails(messageId, token) {
   const replyTo = getHeader("Reply-To");
   const date = getHeader("Date");
 
-  // Extract body text
+  // Extract body text and attachment metadata
   let body = "";
+  const attachments = [];
+
+  const decodeB64 = (value) => {
+    try {
+      return atob((value || "").replace(/-/g, "+").replace(/_/g, "/"));
+    } catch {
+      return "";
+    }
+  };
+
   const extractBody = (parts) => {
     if (!parts) return;
     for (const part of parts) {
       if (part.mimeType === "text/plain" && part.body?.data) {
-        body += atob(part.body.data.replace(/-/g, "+").replace(/_/g, "/"));
+        body += decodeB64(part.body.data);
       }
       if (part.mimeType === "text/html" && part.body?.data && !body) {
-        const html = atob(part.body.data.replace(/-/g, "+").replace(/_/g, "/"));
+        const html = decodeB64(part.body.data);
         body += html.replace(/<[^>]*>/g, " ");
       }
+
+      if (part.filename && part.body?.attachmentId) {
+        attachments.push({
+          filename: part.filename,
+          mimeType: part.mimeType || "",
+          size: Number(part.body.size || 0),
+          attachmentId: part.body.attachmentId,
+        });
+      }
+
       if (part.parts) extractBody(part.parts);
     }
   };
 
   if (data.payload.body?.data) {
-    body = atob(data.payload.body.data.replace(/-/g, "+").replace(/_/g, "/"));
+    body = decodeB64(data.payload.body.data);
   } else {
     extractBody(data.payload.parts);
   }
@@ -140,7 +160,34 @@ async function fetchEmailDetails(messageId, token) {
   const urlRegex = /https?:\/\/[^\s"'<>)]+/g;
   const urls = [...new Set(body.match(urlRegex) || [])].slice(0, 10);
 
-  return { subject, from, replyTo, date, body: body.slice(0, 3000), urls, messageId };
+  const docExtensions = [".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".zip", ".rar"];
+  const docUrls = urls.filter(u => {
+    try {
+      const clean = u.toLowerCase().split("?")[0];
+      return docExtensions.some(ext => clean.endsWith(ext));
+    } catch {
+      return false;
+    }
+  });
+
+  const qrHintKeywords = ["qr", "qr code", "scan code", "scan the code"];
+  const qrHints = {
+    keywordDetected: qrHintKeywords.some(k => body.toLowerCase().includes(k)),
+    imageAttachmentDetected: attachments.some(a => (a.mimeType || "").startsWith("image/")),
+  };
+
+  return {
+    subject,
+    from,
+    replyTo,
+    date,
+    body: body.slice(0, 3000),
+    urls,
+    docUrls,
+    qrHints,
+    attachments,
+    messageId,
+  };
 }
 
 async function fetchEmailDetailsWithRetry(messageId, token) {
@@ -163,15 +210,63 @@ async function fetchEmailDetailsWithRetry(messageId, token) {
 async function analyzeEmail(emailData) {
   // Try real API first, fall back to mock
   try {
+    const isDeepScan = Boolean(emailData?.deepScan);
+    const timeoutMs = isDeepScan ? 60000 : 8000;
     const res = await fetch(MOCK_API_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(emailData),
-      signal: AbortSignal.timeout(5000)
+      signal: AbortSignal.timeout(timeoutMs)
     });
-    if (res.ok) return await res.json();
+    if (!res.ok) {
+      throw new Error(`API_ERROR_${res.status}`);
+    }
+    return await res.json();
   } catch (e) {
-    // Fall through to mock
+    // Deep scan must not silently drop to mock, or URL/doc/QR scanners appear broken.
+    if (emailData?.deepScan) {
+      return {
+        score: 0,
+        label: "suspicious",
+        reasons: [
+          "Deep scan unavailable: backend timeout or API error. Ensure phishing-ml API is running and reachable.",
+        ],
+        flags: ["DEEP_SCAN_UNAVAILABLE"],
+        senderAnalysis: {
+          displayName: "",
+          domain: "",
+          replyTo: null,
+          domainMismatch: false,
+        },
+        urlAnalysis: {
+          total: (emailData?.urls || []).length,
+          suspicious: 0,
+          urls: (emailData?.urls || []).slice(0, 5),
+        },
+        deepScanEnabled: false,
+        urlScan: { total: (emailData?.urls || []).length, scanned: 0, flagged: 0, score: 0, label: "safe", details: [] },
+        docScan: { totalDocs: (emailData?.attachments || []).length, score: 0, label: "safe", reasons: [] },
+        qrScan: { score: 0, label: "safe", reasons: [] },
+        aiAssessment: { score: 0, label: "safe", reasons: [] },
+        scoreBreakdown: {
+          baseScore: 0,
+          urlScore: 0,
+          docScore: 0,
+          qrScore: 0,
+          aiScore: 0,
+          finalScore: 0,
+          formula: {
+            baseWeight: 1.0,
+            urlWeight: 0.0,
+            docWeight: 0.0,
+            qrWeight: 0.0,
+            aiWeight: 0.0,
+          },
+        },
+      };
+    }
+
+    // Non-deep scans can still use mock fallback.
   }
 
   // ── Mock Analysis Engine ──────────────────────────────────────────────────

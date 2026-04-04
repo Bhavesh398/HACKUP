@@ -1,0 +1,34 @@
+# Keep the Vercel deployment limited to the Next.js app.
+
+# Python ML backend and datasets
+phishing-ml/
+
+# Flutter/mobile and related generated output
+app/stitch/
+
+# Extension sources and packaged artifacts are not needed for the web deploy
+phishing-extension/
+
+# Local development installs and build caches
+Dashboard/.venv/
+Dashboard/node_modules/
+Dashboard/phishguard/node_modules/
+Dashboard/phishguard/.next/
+Dashboard/phishguard/.devserver.log
+Dashboard/phishguard/build_error.txt
+Dashboard/phishguard/tailwind_error.txt
+Dashboard/phishguard/extension-build/
+Dashboard/phishguard/.env*
+Dashboard/.env*
+
+# Generic generated folders anywhere in the repo
+**/.venv/
+**/.next/
+**/node_modules/
+**/.env*
+**/.dart_tool/
+**/.gradle/
+**/build/
+**/dist/
+**/coverage/
+**/*.log
